@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api.js';
+import LieGrid from './LieGrid.jsx';
 import { END_LIES, LIE_LABELS, CAT_COLORS, RELIEF_LIES, isPuttLie, feetToYards, fmtDist } from '../utils.js';
 
 // Mirrors server/sg.js::autoCategory — keep in sync.
@@ -83,102 +84,65 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
   }
 
   return (
-    <div className="space-y-3 pt-3 border-t border-gray-100 mt-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-gray-400">Edit shot {shot.sequence}</span>
-        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${catColors.bg} ${catColors.text}`}>
+    <div className="space-y-2 pb-2">
+      <div className="flex items-center justify-between text-xs text-gray-500">
+        <span>
+          {isPenalty ? 'Drop location' : 'Ending location'}
+          {!isFirstShot && <> · from {fmtDist(shot.dist_start, shot.lie_start)} {LIE_LABELS[shot.lie_start]}</>}
+        </span>
+        <span className={`font-semibold px-2 py-0.5 rounded-full ${catColors.bg} ${catColors.text}`}>
           {previewCat}
         </span>
       </div>
 
-      {/* Start position */}
-      {isFirstShot ? (
-        <>
-          <div>
-            <label className="label">Starting distance (yards)</label>
-            <input
-              type="number"
-              inputMode="decimal"
-              className="input"
-              value={distStartRaw}
-              onChange={(e) => setDistStartRaw(e.target.value)}
-            />
-          </div>
-          <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-sm">
-            <span className="text-gray-400 text-xs block mb-0.5">Starting lie</span>
-            <span className="font-medium text-gray-700">Tee</span>
-          </div>
-        </>
-      ) : (
-        <div className="rounded-xl bg-gray-50 px-3 py-2.5 text-sm">
-          <span className="text-gray-400 text-xs">Starting from</span>
-          <div className="font-medium text-gray-700 mt-0.5">
-            {fmtDist(shot.dist_start, shot.lie_start)} · {LIE_LABELS[shot.lie_start]}
-            <span className="text-xs text-gray-400 ml-2">linked to previous shot</span>
-          </div>
-        </div>
-      )}
+      <LieGrid
+        lies={isPenalty ? RELIEF_LIES : END_LIES}
+        value={activeLie}
+        onSelect={selectLie}
+        allowHoled={!isPenalty}
+      />
 
-      {/* Ending lie — location first */}
-      <div>
-        <label className="label">{isPenalty ? 'Drop location' : 'Ending location'}</label>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(isPenalty ? RELIEF_LIES : END_LIES).map((lie) => (
-            <button
-              key={lie}
-              type="button"
-              onClick={() => selectLie(lie)}
-              className={`py-2.5 px-1 rounded-xl text-xs font-semibold transition-colors ${
-                activeLie === lie
-                  ? 'bg-gray-700 text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              {LIE_LABELS[lie]}
-            </button>
-          ))}
-          {!isPenalty && <button
-            type="button"
-            onClick={() => selectLie('HOLED')}
-            className={`py-2.5 px-1 rounded-xl text-xs font-semibold transition-colors ${
-              holed
-                ? 'bg-green-500 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            ⛳ Holed
-          </button>}
-        </div>
-      </div>
-
-      {/* Ending distance — hidden for holed and OB */}
-      {needsDist && (
-        <div>
-          <label className="label">
-            Ending distance {isPuttLie(lieEnd) ? '(feet)' : '(yards)'}
-          </label>
-          <input
-            type="number"
-            inputMode="decimal"
-            className="input"
-            value={distEndRaw}
-            onChange={(e) => setDistEndRaw(e.target.value)}
-          />
+      {(isFirstShot || needsDist) && (
+        <div className="flex gap-2">
+          {/* Later shots start where the previous one ended, so only the first is editable */}
+          {isFirstShot && (
+            <div className="flex-1 min-w-0">
+              <label className="label text-xs" htmlFor="edit-start">Start (yards)</label>
+              <input
+                id="edit-start"
+                type="number"
+                inputMode="decimal"
+                className="input px-3 py-0"
+                value={distStartRaw}
+                onChange={(e) => setDistStartRaw(e.target.value)}
+              />
+            </div>
+          )}
+          {needsDist && (
+            <div className="flex-1 min-w-0">
+              <label className="label text-xs" htmlFor="edit-end">
+                Left to hole {isPuttLie(lieEnd) ? '(feet)' : '(yards)'}
+              </label>
+              <input
+                id="edit-end"
+                type="number"
+                inputMode="decimal"
+                className="input px-3 py-0"
+                value={distEndRaw}
+                onChange={(e) => setDistEndRaw(e.target.value)}
+              />
+            </div>
+          )}
         </div>
       )}
 
       {error && <p className="text-red-600 text-sm">{error}</p>}
 
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving}
-          className="btn-primary flex-1 text-sm"
-        >
+        <button type="button" onClick={save} disabled={saving} className="btn-primary flex-1 min-h-0 h-11 py-0 text-sm">
           {saving ? 'Saving…' : 'Save changes'}
         </button>
-        <button type="button" onClick={onCancel} className="btn-secondary text-sm">
+        <button type="button" onClick={onCancel} className="btn-secondary min-h-0 h-11 py-0 text-sm">
           Cancel
         </button>
       </div>

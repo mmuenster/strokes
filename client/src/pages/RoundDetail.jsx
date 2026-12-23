@@ -14,6 +14,7 @@ export default function RoundDetail() {
   const navigate = useNavigate();
   const [round, setRound] = useState(null);
   const [activeHoleId, setActiveHoleId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [addingHole, setAddingHole] = useState(false);
@@ -150,19 +151,22 @@ export default function RoundDetail() {
   const activeHole = round.holes.find((h) => h.id === activeHoleId);
   const previousShot = activeHole?.shots?.slice(-1)[0] ?? null;
 
+  const isEditing = activeHole?.shots?.some((s) => s.id === editingId) ?? false;
+  const nextHole = activeHole && round.holes.find((h) => h.number === activeHole.number + 1);
+
   const playedHoles = round.holes.filter((h) => (h.shots ?? []).length > 0);
   const totalStrokes = playedHoles.reduce((s, h) => s + h.shots.length, 0);
   const playedPar = playedHoles.reduce((s, h) => s + h.par, 0);
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
+    <div className="max-w-lg mx-auto px-3 py-2 space-y-2">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button onClick={() => navigate('/')} className="btn-ghost p-2 min-h-0 h-10 w-10 text-lg">
+      <div className="flex items-center gap-1">
+        <button onClick={() => navigate('/')} className="btn-ghost p-2 min-h-0 h-10 w-10 text-lg" aria-label="Back to rounds">
           ←
         </button>
         <div className="flex-1 min-w-0">
-          <h1 className="font-bold text-gray-900 truncate">{round.course_name}</h1>
+          <h1 className="font-bold text-sm text-gray-900 truncate">{round.course_name}</h1>
           <p className="text-xs text-gray-400">
             {round.date}
             {totalStrokes > 0 && (
@@ -174,7 +178,7 @@ export default function RoundDetail() {
         </div>
         <button
           onClick={() => navigate(`/rounds/${id}/summary`)}
-          className="btn-secondary text-sm px-3 py-2"
+          className="btn-secondary text-sm px-3 py-0 min-h-0 h-10"
         >
           Summary
         </button>
@@ -216,23 +220,31 @@ export default function RoundDetail() {
                       holes: r.holes.map((h) => (h.id === updated.id ? { ...h, par: updated.par } : h)),
                     }));
                   }}
-                  className="text-sm border border-gray-200 rounded-lg px-2 py-1"
+                  className="text-base border border-gray-200 rounded-lg px-2 h-8 bg-white"
                 >
                   {[3, 4, 5].map((p) => <option key={p} value={p}>Par {p}</option>)}
                 </select>
               </div>
 
+              {/* Entry sits above the list so it stays put as shots are added.
+                  Hidden (not unmounted, to keep typed values) while editing a
+                  shot, so only one form is on screen. */}
+              <div className={isEditing ? 'hidden' : undefined}>
+                <ShotForm
+                  hole={activeHole}
+                  previousShot={previousShot}
+                  onSaved={handleShotSaved}
+                  onNextHole={nextHole ? () => setActiveHoleId(nextHole.id) : null}
+                />
+              </div>
+
               <ShotList
                 shots={activeHole.shots ?? []}
                 hole={activeHole}
+                editingId={editingId}
+                onEditingChange={setEditingId}
                 onDeleted={handleShotDeleted}
                 onEdited={handleShotEdited}
-              />
-
-              <ShotForm
-                hole={activeHole}
-                previousShot={previousShot}
-                onSaved={handleShotSaved}
               />
             </>
           )}

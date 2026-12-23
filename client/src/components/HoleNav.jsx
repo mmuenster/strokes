@@ -10,7 +10,7 @@ export default function HoleNav({ holes, activeHoleId, onSelect, onAddHole }) {
 
   return (
     <div
-      className="grid gap-1.5"
+      className="grid gap-1"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
     >
       {allItems.map((item, i) =>
@@ -18,7 +18,7 @@ export default function HoleNav({ holes, activeHoleId, onSelect, onAddHole }) {
           <button
             key="add"
             onClick={onAddHole}
-            className="h-12 rounded-xl text-sm font-bold bg-gray-100 text-gray-500 hover:bg-gray-200 border border-dashed border-gray-300"
+            className="h-9 rounded-lg text-sm font-bold bg-gray-100 text-gray-500 hover:bg-gray-200 border border-dashed border-gray-300"
           >
             +
           </button>
@@ -26,14 +26,14 @@ export default function HoleNav({ holes, activeHoleId, onSelect, onAddHole }) {
           <button
             key={item.hole.id}
             onClick={() => onSelect(item.hole.id)}
-            className={`h-12 rounded-xl text-sm font-bold transition-colors ${
+            className={`h-9 rounded-lg text-sm leading-none font-bold transition-colors ${
               item.hole.id === activeHoleId
                 ? 'bg-green-600 text-white'
                 : 'bg-white text-gray-700 border border-gray-200 hover:border-green-400'
             }`}
           >
             <div>{item.hole.number}</div>
-            <div className="text-[10px] opacity-75">Par {item.hole.par}</div>
+            <div className="text-[9px] opacity-75 mt-0.5">Par {item.hole.par}</div>
           </button>
         )
       )}
