@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { autoCategory, computeSG, shotSG } from './sg.js';
+import { autoCategory, computeSG, shotSG, holeSG } from './sg.js';
 import { getExpectedStrokes } from './baseline.js';
 
 describe('autoCategory', () => {
@@ -142,5 +142,47 @@ describe('shotSG', () => {
     ];
     const total = shots.reduce((sum, s) => sum + shotSG(s), 0);
     expect(total).toBeCloseTo(getExpectedStrokes(380, 'TEE') - 5, 3);
+  });
+});
+
+describe('holeSG — unplayable lies', () => {
+  const approach = { category: 'APP', dist_start: 120, lie_start: 'ROUGH', dist_end: 15, lie_end: 'SAND', holed: 0 };
+  const penalty = (from, to) => ({
+    category: 'PENALTY', dist_start: from[0], lie_start: from[1], dist_end: to[0], lie_end: to[1], holed: 0,
+  });
+  const E = getExpectedStrokes;
+
+  it('charges the stroke and the drop to the shot that found the lie', () => {
+    const sgs = holeSG([approach, penalty([15, 'SAND'], [17, 'SAND'])]);
+    expect(sgs[0]).toBeCloseTo(E(120, 'ROUGH') - E(17, 'SAND') - 2, 4);
+    expect(sgs[1]).toBe(0);
+  });
+
+  it('charges two strokes for relief outside the bunker', () => {
+    const sgs = holeSG([approach, penalty([15, 'SAND'], [30, 'ROUGH']), penalty([30, 'ROUGH'], [30, 'ROUGH'])]);
+    expect(sgs[0]).toBeCloseTo(E(120, 'ROUGH') - E(30, 'ROUGH') - 3, 4);
+    expect(sgs.slice(1)).toEqual([0, 0]);
+  });
+
+  it('costs exactly 2 when replaying from the previous spot, like OB', () => {
+    expect(holeSG([approach, penalty([15, 'SAND'], [120, 'ROUGH'])])[0]).toBeCloseTo(-2, 4);
+  });
+
+  it('leaves OB and hazard scoring unchanged when their penalty row follows', () => {
+    const ob = { ...approach, dist_end: 120, lie_end: 'OB' };
+    const hazard = { ...approach, lie_end: 'HAZARD' };
+    expect(holeSG([ob, penalty([120, 'ROUGH'], [120, 'ROUGH'])])[0]).toBeCloseTo(shotSG(ob), 4);
+    expect(holeSG([hazard, penalty([15, 'ROUGH'], [15, 'ROUGH'])])[0]).toBeCloseTo(shotSG(hazard), 4);
+  });
+
+  it('telescopes: total SG = E(tee) - strokes taken', () => {
+    const total = holeSG([
+      { category: 'OTT', dist_start: 339, lie_start: 'TEE', dist_end: 120, lie_end: 'ROUGH', holed: 0 },
+      approach,
+      penalty([15, 'SAND'], [17, 'SAND']),
+      { category: 'ARG', dist_start: 17, lie_start: 'SAND', dist_end: 2, lie_end: 'GREEN', holed: 0 },
+      { category: 'PUTT', dist_start: 2, lie_start: 'GREEN', dist_end: null, lie_end: null, holed: 1 },
+    ]).reduce((a, b) => a + b, 0);
+    expect(total).toBeCloseTo(E(339, 'TEE') - 5, 3);
   });
 });

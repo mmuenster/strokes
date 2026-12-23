@@ -38,12 +38,32 @@ export function computeSG(distStart, lieStart, distEnd, lieEnd, holed, profile =
 
 // SG for a stored shot row. PENALTY rows count toward the score but carry
 // no SG of their own — the penalty is already in the offending shot's SG.
-export function shotSG(shot, profile = 'scratch') {
+//
+// `penalties` are the PENALTY rows directly following the shot. When there are
+// any, the shot is charged one stroke for each and valued to where the ball was
+// finally put back in play (the last row's end), not where it came to rest.
+// That covers an unplayable lie, where lie_end is an ordinary lie like SAND.
+export function shotSG(shot, profile = 'scratch', penalties = []) {
   if (shot.category === 'PENALTY') return 0;
   const holed = Boolean(shot.holed);
+  if (!holed && penalties.length) {
+    const drop = penalties[penalties.length - 1];
+    const start = getExpectedStrokes(Number(shot.dist_start), shot.lie_start, profile);
+    const end = getExpectedStrokes(Number(drop.dist_end), drop.lie_end, profile);
+    return parseFloat((start - end - 1 - penalties.length).toFixed(4));
+  }
   return computeSG(
     Number(shot.dist_start), shot.lie_start,
     holed ? 0 : Number(shot.dist_end), holed ? 'GREEN' : shot.lie_end,
     holed, profile
   );
+}
+
+// SG for every shot on a hole, in order. `shots` must be sorted by sequence.
+export function holeSG(shots, profile = 'scratch') {
+  return shots.map((shot, i) => {
+    let end = i + 1;
+    while (end < shots.length && shots[end].category === 'PENALTY') end++;
+    return shotSG(shot, profile, shots.slice(i + 1, end));
+  });
 }

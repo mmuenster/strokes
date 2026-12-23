@@ -37,7 +37,7 @@ export function computeStats(round) {
     const driveDistance = fairwayAttempted && shot1?.dist_end != null
       ? shot1.dist_start - shot1.dist_end : null;
 
-    const hasSandShot = shots.some(s => s.lie_start === 'SAND');
+    const hasSandShot = shots.some(s => s.lie_start === 'SAND' && s.category !== 'PENALTY');
 
     return {
       par, score, scoreToPar, puttCount, gir,
@@ -86,7 +86,7 @@ export function computeStats(round) {
   const sandAttempted = holeStats.filter(h => h.hasSandShot).length;
   const sandMade = holeStats.filter(h => h.hasSandShot && h.scoreToPar <= 0).length;
 
-  const sandShots = allShots.filter(s => s.lie_start === 'SAND');
+  const sandShots = allShots.filter(s => s.lie_start === 'SAND' && s.category !== 'PENALTY');
   const greensideSand = sandShots.filter(s => s.category === 'ARG' || s.dist_start <= 30);
   const fairwayBunker = sandShots.filter(s => s.category !== 'ARG' && s.dist_start > 30);
   const holedFromSand = sandShots.filter(s => s.holed).length;
@@ -106,6 +106,10 @@ export function computeStats(round) {
 
   const obShots        = allShots.filter(s => s.lie_end === 'OB').length;
   const hazardShots    = allShots.filter(s => s.lie_end === 'HAZARD').length;
+  // One per incident, even when relief cost two strokes.
+  const unplayables    = holes.flatMap(h => h.shots.filter((s, i) =>
+    s.category !== 'PENALTY' && h.shots[i + 1]?.category === 'PENALTY'
+    && s.lie_end !== 'OB' && s.lie_end !== 'HAZARD')).length;
   const penaltyStrokes = allShots.filter(s => s.category === 'PENALTY').length;
 
   const sg = round.sg ?? {};
@@ -125,7 +129,7 @@ export function computeStats(round) {
       holedFromSand, avgDist: avgSandDist, avgProximityFt: avgSandProximityFt,
       avgDistGained: avgSandDistGained, avgSG: avgSandSG, totalSG: totalSandSG, outcomes: sandOutcomes,
     },
-    penalties: { ob: obShots, hazard: hazardShots, total: penaltyStrokes },
+    penalties: { ob: obShots, hazard: hazardShots, unplayable: unplayables, total: penaltyStrokes },
     sg,
   };
 }

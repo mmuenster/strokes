@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api.js';
-import { END_LIES, LIE_LABELS, CAT_COLORS, isPuttLie, feetToYards, fmtDist } from '../utils.js';
+import { END_LIES, LIE_LABELS, CAT_COLORS, RELIEF_LIES, isPuttLie, feetToYards, fmtDist } from '../utils.js';
 
 // Mirrors server/sg.js::autoCategory — keep in sync.
 // FRINGE is treated identically to GREEN throughout (see getCurve in
@@ -49,7 +49,8 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
 
   const distStartYards = isPuttLie(lieStart) ? feetToYards(distStartRaw) : Number(distStartRaw);
   const distEndYards = isPuttLie(lieEnd) ? feetToYards(distEndRaw) : Number(distEndRaw);
-  const previewCat = autoCategory(shot.sequence, lieStart, distStartYards, hole.par);
+  const isPenalty = shot.category === 'PENALTY';
+  const previewCat = isPenalty ? 'PENALTY' : autoCategory(shot.sequence, lieStart, distStartYards, hole.par);
   const catColors = CAT_COLORS[previewCat];
 
   const needsDist = !holed && lieEnd !== 'OB';
@@ -120,9 +121,9 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
 
       {/* Ending lie — location first */}
       <div>
-        <label className="label">Ending location</label>
+        <label className="label">{isPenalty ? 'Drop location' : 'Ending location'}</label>
         <div className="grid grid-cols-3 gap-1.5">
-          {END_LIES.map((lie) => (
+          {(isPenalty ? RELIEF_LIES : END_LIES).map((lie) => (
             <button
               key={lie}
               type="button"
@@ -136,7 +137,7 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
               {LIE_LABELS[lie]}
             </button>
           ))}
-          <button
+          {!isPenalty && <button
             type="button"
             onClick={() => selectLie('HOLED')}
             className={`py-2.5 px-1 rounded-xl text-xs font-semibold transition-colors ${
@@ -146,7 +147,7 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
             }`}
           >
             ⛳ Holed
-          </button>
+          </button>}
         </div>
       </div>
 

@@ -21,6 +21,14 @@ vi.mock('../db.js', () => ({
       const rows = shots.filter((s) => eq(s.hole_id, params[0]));
       return [{ max: rows.length ? Math.max(...rows.map((s) => s.sequence)) : null }];
     }
+    if (sql.startsWith('UPDATE shots SET sg')) {
+      shots.find((s) => eq(s.id, params[1])).sg = params[0];
+      return [];
+    }
+    if (sql.startsWith('DELETE FROM shots')) {
+      shots = shots.filter((s) => !eq(s.id, params[0]));
+      return [];
+    }
     throw new Error(`Unmocked query(): ${sql}`);
   }),
   queryOne: vi.fn(async (sql, params) => {
@@ -159,5 +167,33 @@ describe('penalty rows', () => {
     expect(res.status).toBe(200);
     expect(res.body.category).toBe('PENALTY');
     expect(res.body.sg).toBe(0);
+  });
+});
+
+describe('unplayable lie', () => {
+  it('re-scores the previous shot when the penalty is added, edited and deleted', async () => {
+    const app = buildApp();
+    const post = (body) => request(app).post('/api/holes/1/shots').send(body);
+    const sgOfFirst = () => shots.find((s) => s.sequence === 1).sg;
+
+    const { body: first } = await post({ dist_start: 120, lie_start: 'ROUGH', dist_end: 15, lie_end: 'SAND' });
+    const before = first.sg;
+
+    const { body: penalty } = await post({
+      dist_start: 15, lie_start: 'SAND', dist_end: 15, lie_end: 'SAND', category: 'PENALTY',
+    });
+    expect(sgOfFirst()).toBeCloseTo(before - 1, 4);
+    expect(shots[0].lie_end).toBe('SAND'); // still records where it landed
+
+    // Correcting the first shot must not lose the penalty.
+    const edit = await request(app).put(`/api/shots/${first.id}`).send({ dist_end: 14, lie_end: 'SAND' });
+    expect(edit.body.sg).toBeCloseTo(before - 1, 4);
+
+    await request(app).put(`/api/shots/${penalty.id}`).send({ dist_end: 30, lie_end: 'SAND' });
+    expect(sgOfFirst()).toBeLessThan(before - 1);
+
+    await request(app).put(`/api/shots/${first.id}`).send({ dist_end: 15, lie_end: 'SAND' });
+    expect((await request(app).delete(`/api/shots/${penalty.id}`)).status).toBe(204);
+    expect(sgOfFirst()).toBeCloseTo(before, 4);
   });
 });

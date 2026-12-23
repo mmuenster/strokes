@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api.js';
+import UnplayableForm from './UnplayableForm.jsx';
 import { END_LIES, LIE_LABELS, CAT_LABELS, CAT_COLORS, isPuttLie, feetToYards, fmtDist } from '../utils.js';
 
 // Mirrors server/sg.js::autoCategory — keep in sync.
@@ -35,7 +36,13 @@ export default function ShotForm({ hole, previousShot, onSaved }) {
   const [error, setError] = useState(null);
   const [lastSaved, setLastSaved] = useState(null);
 
+  const [unplayable, setUnplayable] = useState(false);
+
   const isHoled = lieEnd === 'HOLED';
+  // Relief applies to a ball at rest after a real shot; OB and hazards already
+  // add their own penalty.
+  const canTakeUnplayable = previousShot && previousShot.category !== 'PENALTY'
+    && !['OB', 'HAZARD'].includes(previousShot.lie_end);
 
   // Reset all fields when switching holes
   useEffect(() => {
@@ -44,6 +51,7 @@ export default function ShotForm({ hole, previousShot, onSaved }) {
     setLieEnd(defaultEndLie(previousShot));
     setError(null);
     setLastSaved(null);
+    setUnplayable(false);
   }, [hole.id]);
 
   // Reset result fields when a new shot is ready on the same hole
@@ -52,6 +60,7 @@ export default function ShotForm({ hole, previousShot, onSaved }) {
     setLieEnd(defaultEndLie(previousShot));
     setError(null);
     setLastSaved(null);
+    setUnplayable(false);
   }, [previousShot?.id]);
 
   const effectiveLieStart = previousShot ? previousShot.lie_end : lieStart;
@@ -122,6 +131,18 @@ export default function ShotForm({ hole, previousShot, onSaved }) {
     );
   }
 
+  if (unplayable && canTakeUnplayable) {
+    return (
+      <UnplayableForm
+        key={previousShot.id}
+        hole={hole}
+        shot={previousShot}
+        onSaved={onSaved}
+        onCancel={() => setUnplayable(false)}
+      />
+    );
+  }
+
   const catColors = previewCat ? CAT_COLORS[previewCat] : null;
 
   return (
@@ -142,6 +163,15 @@ export default function ShotForm({ hole, previousShot, onSaved }) {
           <span className="font-medium text-gray-800">
             {fmtDist(previousShot.dist_end, previousShot.lie_end)} · {LIE_LABELS[previousShot.lie_end]}
           </span>
+          {canTakeUnplayable && (
+            <button
+              type="button"
+              onClick={() => setUnplayable(true)}
+              className="block mt-1.5 py-1 text-sm font-semibold text-red-600 hover:text-red-700"
+            >
+              Take unplayable lie
+            </button>
+          )}
         </div>
       ) : (
         <>

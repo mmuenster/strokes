@@ -302,6 +302,8 @@ export default function RoundSummary() {
               <StatGrid>
                 <Stat label="OB shots"         value={stats.penalties.ob}    valueClass={stats.penalties.ob > 0 ? 'text-red-500' : 'text-gray-900'} />
                 <Stat label="Hazard shots"     value={stats.penalties.hazard} valueClass={stats.penalties.hazard > 0 ? 'text-red-500' : 'text-gray-900'} />
+                <Stat label="Unplayable lies" value={stats.penalties.unplayable}
+                  valueClass={stats.penalties.unplayable > 0 ? 'text-red-500' : 'text-gray-900'} />
                 <Stat label="Penalty strokes"  value={stats.penalties.total}  valueClass={stats.penalties.total > 0 ? 'text-red-500' : 'text-gray-900'} />
               </StatGrid>
             </StatCard>

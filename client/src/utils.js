@@ -59,3 +59,15 @@ export const CAT_COLORS = {
   PUTT:    { bg: 'bg-teal-100',   text: 'text-teal-700',   bar: '#14b8a6' },
   PENALTY: { bg: 'bg-red-100',    text: 'text-red-700',    bar: '#ef4444' },
 };
+
+// Lies you can take unplayable relief onto (Rule 19).
+export const RELIEF_LIES = ['FAIRWAY', 'ROUGH', 'SAND', 'RECOVERY', 'FRINGE'];
+
+// The shot that caused the penalty at shots[idx]: the nearest one before it
+// that isn't itself a PENALTY row (relief can cost two strokes).
+export function penalizedShot(shots, idx) {
+  for (let i = idx - 1; i >= 0; i--) {
+    if (shots[i].category !== 'PENALTY') return shots[i];
+  }
+  return null;
+}

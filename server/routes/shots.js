@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { query, queryOne } from '../db.js';
-import { autoCategory, shotSG } from '../sg.js';
+import { autoCategory, holeSG, shotSG } from '../sg.js';
 import { validateDistance } from '../baseline.js';
 
 const router = Router({ mergeParams: true });
@@ -12,6 +12,19 @@ async function getRoundProfile(holeId) {
     WHERE h.id = $1
   `, [holeId]);
   return result?.profile ?? 'scratch';
+}
+
+// Adding, editing or removing a PENALTY row changes the SG of the shot before
+// it, so re-score the whole hole after every write. Returns SG by shot id.
+async function syncHoleSG(holeId, profile) {
+  const shots = await query('SELECT * FROM shots WHERE hole_id = $1 ORDER BY sequence', [holeId]);
+  const sgs = holeSG(shots, profile);
+  for (const [i, shot] of shots.entries()) {
+    if (Math.abs(sgs[i] - shot.sg) > 1e-4) {
+      await query('UPDATE shots SET sg = $1 WHERE id = $2', [sgs[i], shot.id]);
+    }
+  }
+  return new Map(shots.map((shot, i) => [shot.id, sgs[i]]));
 }
 
 // GET /api/holes/:holeId/shots
@@ -70,7 +83,8 @@ router.post('/', async (req, res) => {
       holed ? null : lie_end,
       holed, sg,
     ]);
-    res.status(201).json(shot);
+    const sgs = await syncHoleSG(hole.id, profile);
+    res.status(201).json({ ...shot, sg: sgs.get(shot.id) ?? shot.sg });
   } catch (e) {
     if (e.code === '23505') return res.status(409).json({ error: `Shot ${sequence} already exists` });
     throw e;
@@ -119,7 +133,8 @@ router.put('/:id', async (req, res) => {
     holed, newCategory, sg, shot.id,
   ]);
 
-  res.json(updated);
+  const sgs = await syncHoleSG(shot.hole_id, profile);
+  res.json({ ...updated, sg: sgs.get(updated.id) ?? updated.sg });
 });
 
 // DELETE /api/shots/:id
@@ -127,6 +142,7 @@ router.delete('/:id', async (req, res) => {
   const shot = await queryOne('SELECT * FROM shots WHERE id = $1', [req.params.id]);
   if (!shot) return res.status(404).json({ error: 'Shot not found' });
   await query('DELETE FROM shots WHERE id = $1', [shot.id]);
+  await syncHoleSG(shot.hole_id, await getRoundProfile(shot.hole_id));
   res.status(204).end();
 });
 

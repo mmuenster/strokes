@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fmtSG, sgClass, fmtDist, CAT_COLORS, LIE_LABELS } from '../utils.js';
+import { fmtSG, sgClass, fmtDist, CAT_COLORS, LIE_LABELS, penalizedShot } from '../utils.js';
 import { api } from '../api.js';
 import ShotEditForm from './ShotEditForm.jsx';
 
@@ -26,6 +26,8 @@ export default function ShotList({ shots, hole, onDeleted, onEdited }) {
       {shots.map((shot, idx) => {
         const colors = CAT_COLORS[shot.category];
         const isEditing = editingId === shot.id;
+        const offender = shot.category === 'PENALTY' ? penalizedShot(shots, idx) : null;
+        const isUnplayable = offender && !['OB', 'HAZARD'].includes(offender.lie_end);
 
         return (
           <div key={shot.id} className="card">
@@ -42,7 +44,7 @@ export default function ShotList({ shots, hole, onDeleted, onEdited }) {
                     {shot.category}
                   </span>
                   {shot.category === 'PENALTY' ? (
-                    <span className="text-xs text-gray-400">SG charged to shot {shot.sequence - 1}</span>
+                    <span className="text-xs text-gray-400">SG charged to shot {offender?.sequence ?? shot.sequence - 1}</span>
                   ) : (
                     <span className={`text-base font-bold ${sgClass(shot.sg)}`}>
                       {fmtSG(shot.sg)}
@@ -51,7 +53,9 @@ export default function ShotList({ shots, hole, onDeleted, onEdited }) {
                 </div>
                 <div className="text-xs text-gray-500">
                   {shot.category === 'PENALTY'
-                    ? `Penalty stroke — from ${fmtDist(shot.dist_start, shot.lie_start)}`
+                    ? isUnplayable
+                      ? `Unplayable lie — dropped ${fmtDist(shot.dist_end, shot.lie_end)} ${LIE_LABELS[shot.lie_end] ?? ''}`
+                      : `Penalty stroke — from ${fmtDist(shot.dist_start, shot.lie_start)}`
                     : <>
                         {fmtDist(shot.dist_start, shot.lie_start)} {LIE_LABELS[shot.lie_start]}
                         {shot.holed

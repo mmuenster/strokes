@@ -30,11 +30,14 @@ Choose between Scratch (PGA Tour) or ~15 Handicap when creating a round.
 - **APP** — shots from >30 yards to the green (not a tee shot)
 - **ARG** — shots from ≤30 yards (chips, bunker shots)
 - **PUTT** — any shot from the green
-- **PENALTY** — OB / hazard shots
+- **PENALTY** — OB / hazard / unplayable strokes (SG is charged to the shot that caused them)
 
 **Shot entry:**
 - Each shot pre-fills the starting position from the previous shot's end
 - Tap "Holed it!" to record a make
+- If the ball comes to rest somewhere unplayable, record where it landed, then
+  tap "Take unplayable lie" and enter the drop. Dropping outside a bunker costs
+  two strokes; every other option costs one
 - SG is shown immediately after saving
 
 **Courses:** Look up a course by name (via GolfLink) to auto-fill tees, par,

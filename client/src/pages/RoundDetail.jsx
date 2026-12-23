@@ -55,6 +55,24 @@ export default function RoundDetail() {
     }
   }
 
+  // The server re-scores the hole on every write (a penalty changes the SG of
+  // the shot before it). Merge in just the SG values by id, so a slow response
+  // can't drop a shot that was added in the meantime.
+  async function refreshHoleSG(holeId) {
+    try {
+      const fresh = new Map((await api.shots.list(holeId)).map((s) => [s.id, s.sg]));
+      setRound((r) => {
+        const holes = r.holes.map((h) => h.id !== holeId ? h : {
+          ...h,
+          shots: (h.shots || []).map((s) => fresh.has(s.id) ? { ...s, sg: fresh.get(s.id) } : s),
+        });
+        return { ...r, holes, sg: computeSGTotals(holes.flatMap((h) => h.shots || [])) };
+      });
+    } catch {
+      // The write itself succeeded; SG will be right on the next load.
+    }
+  }
+
   function handleShotSaved(shot) {
     setRound((r) => {
       const holes = r.holes.map((h) => {
@@ -70,9 +88,11 @@ export default function RoundDetail() {
       const sg = computeSGTotals(allShots);
       return { ...r, holes, sg };
     });
+    refreshHoleSG(shot.hole_id);
   }
 
   function handleShotDeleted(shotId) {
+    const holeId = round.holes.find((h) => h.shots?.some((s) => s.id === shotId))?.id;
     setRound((r) => {
       const holes = r.holes.map((h) => ({
         ...h,
@@ -82,6 +102,7 @@ export default function RoundDetail() {
       const sg = computeSGTotals(allShots);
       return { ...r, holes, sg };
     });
+    if (holeId) refreshHoleSG(holeId);
   }
 
   async function handleShotEdited(updatedShot) {
@@ -119,6 +140,7 @@ export default function RoundDetail() {
         return { ...r, holes, sg: computeSGTotals(holes.flatMap((h) => h.shots || [])) };
       });
     }
+    refreshHoleSG(updatedShot.hole_id);
   }
 
   if (loading) return <div className="text-center py-20 text-gray-400">Loading…</div>;

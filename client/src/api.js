@@ -33,6 +33,7 @@ export const api = {
     delete: (id) => req('DELETE', `/holes/${id}`),
   },
   shots: {
+    list: (holeId) => req('GET', `/holes/${holeId}/shots`),
     create: (holeId, body) => req('POST', `/holes/${holeId}/shots`, body),
     update: (id, body) => req('PUT', `/shots/${id}`, body),
     delete: (id) => req('DELETE', `/shots/${id}`),

@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { autoCategory, shotSG } from './sg.js';
+import { autoCategory, holeSG } from './sg.js';
 
 const { Pool } = pg;
 
@@ -34,19 +34,29 @@ export async function recomputeShotSG(roundId = null) {
     JOIN holes h ON h.id = s.hole_id
     JOIN rounds r ON r.id = h.round_id
     ${roundId != null ? 'WHERE r.id = $1' : ''}
+    ORDER BY s.hole_id, s.sequence
   `, roundId != null ? [roundId] : []);
 
-  let changed = 0;
+  const byHole = new Map();
   for (const shot of rows) {
-    // Categories are auto-assigned (the client only ever sets PENALTY), so
-    // re-derive them — this fixes re-teed drives that were stored as APP.
-    const category = shot.category === 'PENALTY'
-      ? 'PENALTY'
-      : autoCategory(shot.sequence, shot.lie_start, shot.dist_start, shot.par);
-    const sg = shotSG({ ...shot, category }, shot.profile);
-    if (category !== shot.category || Math.abs(sg - shot.sg) > 1e-4) {
-      await pool.query('UPDATE shots SET sg = $1, category = $2 WHERE id = $3', [sg, category, shot.id]);
-      changed++;
+    if (!byHole.has(shot.hole_id)) byHole.set(shot.hole_id, []);
+    byHole.get(shot.hole_id).push(shot);
+  }
+
+  let changed = 0;
+  for (const shots of byHole.values()) {
+    // A shot's SG depends on any PENALTY rows after it, so score whole holes.
+    const sgs = holeSG(shots, shots[0].profile);
+    for (const [i, shot] of shots.entries()) {
+      // Categories are auto-assigned (the client only ever sets PENALTY), so
+      // re-derive them — this fixes re-teed drives that were stored as APP.
+      const category = shot.category === 'PENALTY'
+        ? 'PENALTY'
+        : autoCategory(shot.sequence, shot.lie_start, shot.dist_start, shot.par);
+      if (category !== shot.category || Math.abs(sgs[i] - shot.sg) > 1e-4) {
+        await pool.query('UPDATE shots SET sg = $1, category = $2 WHERE id = $3', [sgs[i], category, shot.id]);
+        changed++;
+      }
     }
   }
   return changed;
