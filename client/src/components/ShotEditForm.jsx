@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api.js';
+import ClubFields, { EMPTY_LOG, logPayload } from './ClubFields.jsx';
 import LieGrid from './LieGrid.jsx';
 import { END_LIES, LIE_LABELS, CAT_COLORS, RELIEF_LIES, isPuttLie, feetToYards, fmtDist } from '../utils.js';
 
@@ -15,7 +16,7 @@ function autoCategory(sequence, lieStart, distYards, holePar) {
   return 'APP';
 }
 
-export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCancel }) {
+export default function ShotEditForm({ shot, hole, clubs = [], isFirstShot, onSaved, onCancel }) {
   const [lieStart] = useState(isFirstShot ? 'TEE' : shot.lie_start);
   const [distStartRaw, setDistStartRaw] = useState(
     isPuttLie(shot.lie_start)
@@ -32,6 +33,10 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
         : String(Math.round(shot.dist_end))
       : ''
   );
+
+  const [clubLog, setClubLog] = useState(shot.club_id
+    ? { club_id: String(shot.club_id), carry: String(shot.carry), finish: shot.finish }
+    : null);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -54,6 +59,8 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
   const previewCat = isPenalty ? 'PENALTY' : autoCategory(shot.sequence, lieStart, distStartYards, hole.par);
   const catColors = CAT_COLORS[previewCat];
 
+  const canLogClub = !isPenalty && !isPuttLie(lieStart);
+
   const needsDist = !holed && lieEnd !== 'OB';
 
   async function save() {
@@ -66,6 +73,7 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
         holed: holed ? 1 : 0,
         dist_end: holed ? null : lieEnd === 'OB' ? distStartYards : distEndYards,
         lie_end: holed ? null : lieEnd,
+        ...(canLogClub ? logPayload(clubLog ?? EMPTY_LOG) : {}),
       };
       // Only the first shot's starting distance is editable here — for
       // continuation shots dist_start is linked to the previous shot's
@@ -134,6 +142,19 @@ export default function ShotEditForm({ shot, hole, isFirstShot, onSaved, onCance
             </div>
           )}
         </div>
+      )}
+
+      {canLogClub && (
+        <>
+          {clubLog && <ClubFields clubs={clubs} log={clubLog} onChange={setClubLog} />}
+          <button
+            type="button"
+            onClick={() => setClubLog(clubLog ? null : EMPTY_LOG)}
+            className="block w-full h-8 text-sm font-semibold text-green-700 hover:text-green-800"
+          >
+            {clubLog ? "Don't log club" : 'Log club'}
+          </button>
+        </>
       )}
 
       {error && <p className="text-red-600 text-sm">{error}</p>}

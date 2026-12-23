@@ -12,7 +12,12 @@ router.get('/', async (req, res) => {
       COALESCE(SUM(CASE WHEN s.category='ARG'  THEN s.sg END), 0) AS sg_arg,
       COALESCE(SUM(CASE WHEN s.category='PUTT' THEN s.sg END), 0) AS sg_putt,
       COALESCE(SUM(s.sg), 0)                                       AS sg_total,
-      COUNT(s.id)                                                  AS total_strokes,
+      -- A picked-up hole counts its entered score instead of its shots.
+      COUNT(s.id) + COALESCE((
+        SELECT SUM(h3.pickup_score - (SELECT COUNT(*) FROM shots s3 WHERE s3.hole_id = h3.id))
+        FROM holes h3
+        WHERE h3.round_id = r.id AND h3.pickup_score IS NOT NULL
+      ), 0)                                                        AS total_strokes,
       COUNT(DISTINCT CASE WHEN s.id IS NOT NULL THEN h.id END)     AS holes_played,
       COALESCE((
         SELECT SUM(h2.par) FROM holes h2

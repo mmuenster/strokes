@@ -71,3 +71,7 @@ export function penalizedShot(shots, idx) {
   }
   return null;
 }
+
+// Where a logged shot finished relative to the target. Mirrors server/clubs.js.
+export const FINISHES = ['SHORT', 'LEFT', 'TARGET', 'RIGHT', 'LONG'];
+export const FINISH_LABELS = { SHORT: 'Short', LEFT: 'Left', TARGET: 'On target', RIGHT: 'Right', LONG: 'Long' };

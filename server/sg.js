@@ -67,3 +67,10 @@ export function holeSG(shots, profile = 'scratch') {
     return shotSG(shot, profile, shots.slice(i + 1, end));
   });
 }
+
+// Whole strokes a player would most likely still need from a position, used to
+// suggest a score for a picked-up hole. Rounds the baseline up unless it is
+// only just over a whole number (a tap-in is 1, not 2).
+export function strokesToFinish(dist, lie, profile = 'scratch') {
+  return Math.max(1, Math.ceil(getExpectedStrokes(dist, lie, profile) - 0.25));
+}

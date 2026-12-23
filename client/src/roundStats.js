@@ -15,6 +15,11 @@ export function avg(arr) {
   return arr.reduce((a, b) => a + b, 0) / arr.length;
 }
 
+// Strokes to count for a hole: the entered score if the ball was picked up.
+export function holeScore(hole) {
+  return hole.pickup_score ?? (hole.shots ?? []).length;
+}
+
 export function computeStats(round) {
   const holes = (round.holes ?? []).filter(h => (h.shots ?? []).length > 0);
   if (!holes.length) return null;
@@ -23,7 +28,8 @@ export function computeStats(round) {
 
   const holeStats = holes.map(hole => {
     const shots = hole.shots;
-    const score = shots.length;
+    const score = holeScore(hole);
+    const pickedUp = hole.pickup_score != null;
     const par = hole.par;
     const scoreToPar = score - par;
 
@@ -40,7 +46,7 @@ export function computeStats(round) {
     const hasSandShot = shots.some(s => s.lie_start === 'SAND' && s.category !== 'PENALTY');
 
     return {
-      par, score, scoreToPar, puttCount, gir,
+      par, score, scoreToPar, puttCount, gir, pickedUp,
       fairwayAttempted, fairwayHit, driveDistance, hasSandShot,
     };
   });
@@ -63,13 +69,16 @@ export function computeStats(round) {
 
   const girHit = holeStats.filter(h => h.gir).length;
 
+  // Per-hole putting only makes sense for holes that were putted out.
+  const puttedHoles = holeStats.filter(h => !h.pickedUp);
   const totalPutts = holeStats.reduce((s, h) => s + h.puttCount, 0);
-  const girHoles = holeStats.filter(h => h.gir);
+  const avgPutts = avg(puttedHoles.map(h => h.puttCount));
+  const girHoles = puttedHoles.filter(h => h.gir);
   const avgPuttsGIR = girHoles.length
     ? (girHoles.reduce((s, h) => s + h.puttCount, 0) / girHoles.length).toFixed(2) : null;
-  const onePutts       = holeStats.filter(h => h.puttCount === 1).length;
-  const twoPutts       = holeStats.filter(h => h.puttCount === 2).length;
-  const threePlusPutts = holeStats.filter(h => h.puttCount >= 3).length;
+  const onePutts       = puttedHoles.filter(h => h.puttCount === 1).length;
+  const twoPutts       = puttedHoles.filter(h => h.puttCount === 2).length;
+  const threePlusPutts = puttedHoles.filter(h => h.puttCount >= 3).length;
   const totalFeetHoled = Math.round(
     allShots.filter(s => s.category === 'PUTT' && s.holed).reduce((sum, s) => sum + s.dist_start * 3, 0)
   );
@@ -81,10 +90,10 @@ export function computeStats(round) {
     ? Math.round(avg(appOnGreen.map(s => s.dist_end * 3))) : null;
 
   const scramblingAttempted = holeStats.filter(h => !h.gir).length;
-  const scramblingMade = holeStats.filter(h => !h.gir && h.scoreToPar <= 0).length;
+  const scramblingMade = holeStats.filter(h => !h.gir && !h.pickedUp && h.scoreToPar <= 0).length;
 
   const sandAttempted = holeStats.filter(h => h.hasSandShot).length;
-  const sandMade = holeStats.filter(h => h.hasSandShot && h.scoreToPar <= 0).length;
+  const sandMade = holeStats.filter(h => h.hasSandShot && !h.pickedUp && h.scoreToPar <= 0).length;
 
   const sandShots = allShots.filter(s => s.lie_start === 'SAND' && s.category !== 'PENALTY');
   const greensideSand = sandShots.filter(s => s.category === 'ARG' || s.dist_start <= 30);
@@ -116,11 +125,12 @@ export function computeStats(round) {
 
   return {
     n, totalStrokes, totalPar,
+    pickedUp: n - puttedHoles.length,
     scoreToPar: totalStrokes - totalPar,
     scoring: { eagles, birdies, pars, bogeys, doubles, triplePlus },
     driving: { fairwaysHit, fairwaysAttempted: drivingHoles.length, avgDriveDistance },
     gir: { hit: girHit, attempted: n },
-    putting: { totalPutts, avgPerHole: (totalPutts / n).toFixed(2), avgPuttsGIR, onePutts, twoPutts, threePlusPutts, totalFeetHoled },
+    putting: { totalPutts, holes: puttedHoles.length, avgPerHole: avgPutts?.toFixed(2) ?? '—', avgPuttsGIR, onePutts, twoPutts, threePlusPutts, totalFeetHoled },
     approach: { avgDist: avgApproachDist, avgProximityFt, count: appShots.length },
     scrambling: { made: scramblingMade, attempted: scramblingAttempted },
     sand: { made: sandMade, attempted: sandAttempted },

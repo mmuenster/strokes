@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import { api } from '../api.js';
 import { fmtSG, sgClass, CAT_COLORS, CAT_LABELS } from '../utils.js';
-import { pct, fmtScore, computeStats } from '../roundStats.js';
+import { pct, fmtScore, holeScore, computeStats } from '../roundStats.js';
 
 // ── stat UI components ────────────────────────────────────────────────────────
 
@@ -165,7 +165,7 @@ export default function MultiRoundSummary() {
           {rounds.map((r, i) => {
             const rsg = r.sg ?? {};
             const rHoles = (r.holes ?? []).filter(h => (h.shots ?? []).length > 0);
-            const rStrokes = rHoles.reduce((s, h) => s + h.shots.length, 0);
+            const rStrokes = rHoles.reduce((s, h) => s + holeScore(h), 0);
             const rPar = rHoles.reduce((s, h) => s + h.par, 0);
             const rSTP = rStrokes - rPar;
             return (
@@ -206,6 +206,11 @@ export default function MultiRoundSummary() {
                 <div className="text-xs text-gray-400 mt-1">Rounds</div>
               </div>
             </div>
+            {stats.pickedUp > 0 && (
+              <p className="mt-3 text-center text-xs text-gray-500">
+                Includes {stats.pickedUp} picked-up {stats.pickedUp === 1 ? 'hole' : 'holes'}, at the score you entered
+              </p>
+            )}
             <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-3 gap-2 text-center">
               <div>
                 <div className="text-lg font-bold text-gray-900">{avgScoreToPar >= 0 ? '+' : ''}{avgScoreToPar}</div>
@@ -382,7 +387,7 @@ export default function MultiRoundSummary() {
               <Stat label="Per GIR hole" value={stats.putting.avgPuttsGIR ?? '—'} />
               <PctStat label="1-putt"
                 made={stats.putting.onePutts}
-                attempted={stats.n} />
+                attempted={stats.putting.holes} />
               <Stat label="2-putt"       value={stats.putting.twoPutts} />
               <Stat label="3-putt+"      value={stats.putting.threePlusPutts}
                 valueClass={stats.putting.threePlusPutts > 0 ? 'text-red-500' : 'text-gray-900'} />

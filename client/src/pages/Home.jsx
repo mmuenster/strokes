@@ -49,7 +49,10 @@ export default function Home() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Strokes Gained</h1>
-          <Link to="/courses/new" className="text-xs text-green-600 hover:underline">+ Add course</Link>
+          <div className="flex gap-3">
+            <Link to="/clubs" className="text-sm text-green-700 hover:underline py-1">My clubs</Link>
+            <Link to="/courses/new" className="text-sm text-green-700 hover:underline py-1">+ Add course</Link>
+          </div>
         </div>
         <div className="flex gap-2">
           {!selecting ? (

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { query, queryOne } from '../db.js';
+import { strokesToFinish } from '../sg.js';
 
 const router = Router({ mergeParams: true });
 
@@ -52,6 +53,45 @@ router.put('/:id', async (req, res) => {
     [par ? Number(par) : null, yardage != null ? Number(yardage) : null, hole.id]
   );
   res.json(updated);
+});
+
+// The hole and its shots if it can be picked up: started, but not holed out.
+async function findPickup(holeId) {
+  const hole = await queryOne('SELECT * FROM holes WHERE id = $1', [holeId]);
+  if (!hole) return { status: 404, error: 'Hole not found' };
+  const shots = await query('SELECT * FROM shots WHERE hole_id = $1 ORDER BY sequence', [hole.id]);
+  if (!shots.length) return { status: 400, error: 'Enter at least one shot before picking up' };
+  if (shots.at(-1).holed) return { status: 400, error: 'Hole is already complete' };
+  return { hole, shots };
+}
+
+// GET /api/holes/:id/pickup — suggested score: strokes used plus those likely
+// still needed from where the ball lies.
+router.get('/:id/pickup', async (req, res) => {
+  const { hole, shots, status, error } = await findPickup(req.params.id);
+  if (error) return res.status(status).json({ error });
+  const round = await queryOne('SELECT profile FROM rounds WHERE id = $1', [hole.round_id]);
+  const last = shots.at(-1);
+  res.json({ suggested: shots.length + strokesToFinish(Number(last.dist_end), last.lie_end, round.profile) });
+});
+
+// PUT /api/holes/:id/pickup — record the score for a hole that wasn't finished.
+// Shots and their SG are untouched: strokes never played gain or lose nothing.
+router.put('/:id/pickup', async (req, res) => {
+  const score = Number(req.body.score);
+  if (!Number.isInteger(score) || score < 1 || score > 20) {
+    return res.status(400).json({ error: 'score must be a whole number from 1 to 20' });
+  }
+  const { hole, status, error } = await findPickup(req.params.id);
+  if (error) return res.status(status).json({ error });
+  res.json(await queryOne('UPDATE holes SET pickup_score = $1 WHERE id = $2 RETURNING *', [score, hole.id]));
+});
+
+// DELETE /api/holes/:id/pickup — undo, so the hole can be played on.
+router.delete('/:id/pickup', async (req, res) => {
+  const hole = await queryOne('UPDATE holes SET pickup_score = NULL WHERE id = $1 RETURNING *', [req.params.id]);
+  if (!hole) return res.status(404).json({ error: 'Hole not found' });
+  res.json(hole);
 });
 
 // DELETE /api/holes/:id

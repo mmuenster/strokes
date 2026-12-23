@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query, queryOne } from '../db.js';
 import { autoCategory, holeSG, shotSG } from '../sg.js';
 import { validateDistance } from '../baseline.js';
+import { parseClubLog } from '../clubs.js';
 
 const router = Router({ mergeParams: true });
 
@@ -14,6 +15,16 @@ async function getRoundProfile(holeId) {
   return result?.profile ?? 'scratch';
 }
 
+// Validated club log from a request body (see parseClubLog), checking the club
+// exists so a bad id is a 400 rather than a database error.
+async function readClubLog(body) {
+  const parsed = parseClubLog(body);
+  if (parsed.log && !(await queryOne('SELECT id FROM clubs WHERE id = $1', [parsed.log.club_id]))) {
+    return { error: 'invalid club' };
+  }
+  return parsed;
+}
+
 // Adding, editing or removing a PENALTY row changes the SG of the shot before
 // it, so re-score the whole hole after every write. Returns SG by shot id.
 async function syncHoleSG(holeId, profile) {
@@ -23,6 +34,10 @@ async function syncHoleSG(holeId, profile) {
     if (Math.abs(sgs[i] - shot.sg) > 1e-4) {
       await query('UPDATE shots SET sg = $1 WHERE id = $2', [sgs[i], shot.id]);
     }
+  }
+  // A hole that is now holed out, or has no shots left, is no longer picked up.
+  if (!shots.length || shots.at(-1).holed) {
+    await query('UPDATE holes SET pickup_score = NULL WHERE id = $1', [holeId]);
   }
   return new Map(shots.map((shot, i) => [shot.id, sgs[i]]));
 }
@@ -68,13 +83,16 @@ router.post('/', async (req, res) => {
   const CATS = ['OTT','APP','ARG','PUTT','PENALTY'];
   if (!CATS.includes(category)) return res.status(400).json({ error: 'invalid category' });
 
+  const { log, error: logError } = await readClubLog(req.body);
+  if (logError) return res.status(400).json({ error: logError });
+
   const profile = await getRoundProfile(hole.id);
   const sg = shotSG({ category, dist_start, lie_start, dist_end, lie_end, holed }, profile);
 
   try {
     const shot = await queryOne(`
-      INSERT INTO shots (hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      INSERT INTO shots (hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg, club_id, carry, finish)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *
     `, [
       hole.id, sequence, category,
@@ -82,6 +100,7 @@ router.post('/', async (req, res) => {
       holed ? null : Number(dist_end),
       holed ? null : lie_end,
       holed, sg,
+      log?.club_id ?? null, log?.carry ?? null, log?.finish ?? null,
     ]);
     const sgs = await syncHoleSG(hole.id, profile);
     res.status(201).json({ ...shot, sg: sgs.get(shot.id) ?? shot.sg });
@@ -107,6 +126,11 @@ router.put('/:id', async (req, res) => {
   if (!validateDistance(newDistStart)) return res.status(400).json({ error: 'invalid dist_start' });
   if (!holed && !validateDistance(newDistEnd)) return res.status(400).json({ error: 'invalid dist_end' });
 
+  // Left out of the body (e.g. when only the start position moves) = unchanged.
+  const { log, error: logError } = await readClubLog(req.body);
+  if (logError) return res.status(400).json({ error: logError });
+  const newLog = log === undefined ? shot : log;
+
   const hole = await queryOne('SELECT * FROM holes WHERE id = $1', [shot.hole_id]);
   // A PENALTY row keeps its category unless the caller explicitly changes it;
   // otherwise re-derive (the start position may have changed).
@@ -123,14 +147,17 @@ router.put('/:id', async (req, res) => {
     UPDATE shots SET
       dist_start = $1, lie_start = $2,
       dist_end   = $3, lie_end   = $4,
-      holed = $5, category = $6, sg = $7
-    WHERE id = $8
+      holed = $5, category = $6, sg = $7,
+      club_id = $8, carry = $9, finish = $10
+    WHERE id = $11
     RETURNING *
   `, [
     newDistStart, newLieStart,
     holed ? null : newDistEnd,
     holed ? null : newLieEnd,
-    holed, newCategory, sg, shot.id,
+    holed, newCategory, sg,
+    newLog?.club_id ?? null, newLog?.carry ?? null, newLog?.finish ?? null,
+    shot.id,
   ]);
 
   const sgs = await syncHoleSG(shot.hole_id, profile);

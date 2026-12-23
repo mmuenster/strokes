@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { api } from '../api.js';
 import UnplayableForm from './UnplayableForm.jsx';
+import PickupForm, { PickedUpCard } from './PickupForm.jsx';
+import ClubFields, { EMPTY_LOG, logPayload } from './ClubFields.jsx';
 import LieGrid from './LieGrid.jsx';
 import { END_LIES, LIE_LABELS, CAT_LABELS, CAT_COLORS, isPuttLie, feetToYards, fmtDist } from '../utils.js';
 
@@ -22,7 +24,7 @@ function defaultEndLie(previousShot) {
   return 'FAIRWAY';
 }
 
-export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
+export default function ShotForm({ hole, previousShot, clubs = [], onSaved, onPickupChanged, onNextHole }) {
   const nextSeq = previousShot ? previousShot.sequence + 1 : 1;
 
   const [lieStart] = useState('TEE');
@@ -37,6 +39,8 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
   const [error, setError] = useState(null);
 
   const [unplayable, setUnplayable] = useState(false);
+  const [pickingUp, setPickingUp] = useState(false);
+  const [clubLog, setClubLog] = useState(null); // null = not logging this shot
 
   const isHoled = lieEnd === 'HOLED';
   // Relief applies to a ball at rest after a real shot; OB and hazards already
@@ -51,6 +55,8 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
     setLieEnd(defaultEndLie(previousShot));
     setError(null);
     setUnplayable(false);
+    setClubLog(null);
+    setPickingUp(false);
   }, [hole.id]);
 
   // Reset result fields when a new shot is ready on the same hole
@@ -59,6 +65,8 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
     setLieEnd(defaultEndLie(previousShot));
     setError(null);
     setUnplayable(false);
+    setClubLog(null);
+    setPickingUp(false);
   }, [previousShot?.id]);
 
   const effectiveLieStart = previousShot ? previousShot.lie_end : lieStart;
@@ -70,6 +78,8 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
   // OB: no distance needed — you replay from the original spot
   const needsDist = !isHoled && lieEnd !== 'OB';
   const distEndYards = isPuttLie(lieEnd) ? feetToYards(distEndRaw) : Number(distEndRaw);
+
+  const canLogClub = !isPuttLie(effectiveLieStart);
 
   const previewCat = hasStart
     ? autoCategory(nextSeq, effectiveLieStart, effectiveDistStartYards, hole.par)
@@ -88,6 +98,7 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
         // OB: store dist_end = dist_start (no progress on the shot itself)
         dist_end: isHoled ? null : lieEnd === 'OB' ? effectiveDistStartYards : distEndYards,
         lie_end: isHoled ? null : lieEnd,
+        ...(clubLog && canLogClub ? logPayload(clubLog) : {}),
       };
       const shot = await api.shots.create(hole.id, payload);
 
@@ -131,6 +142,22 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
     );
   }
 
+  if (hole.pickup_score != null) {
+    return <PickedUpCard key={hole.id} hole={hole} onChanged={onPickupChanged} onNextHole={onNextHole} />;
+  }
+
+  if (pickingUp && previousShot) {
+    return (
+      <PickupForm
+        key={previousShot.id}
+        hole={hole}
+        strokes={nextSeq - 1}
+        onChanged={(updated) => { setPickingUp(false); onPickupChanged(updated); }}
+        onCancel={() => setPickingUp(false)}
+      />
+    );
+  }
+
   if (unplayable && canTakeUnplayable) {
     return (
       <UnplayableForm
@@ -163,6 +190,8 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
 
       {/* Ending lie — location first, distance second */}
       <LieGrid lies={END_LIES} value={lieEnd} onSelect={setLieEnd} allowHoled />
+
+      {clubLog && canLogClub && <ClubFields clubs={clubs} log={clubLog} onChange={setClubLog} />}
 
       <div className="flex items-end gap-2">
         {!previousShot && (
@@ -208,14 +237,36 @@ export default function ShotForm({ hole, previousShot, onSaved, onNextHole }) {
 
       {error && <p className="text-red-600 text-sm">{error}</p>}
 
-      {canTakeUnplayable && (
-        <button
-          type="button"
-          onClick={() => setUnplayable(true)}
-          className="block w-full h-8 text-sm font-semibold text-red-600 hover:text-red-700"
-        >
-          Take unplayable lie
-        </button>
+      {(canLogClub || previousShot) && (
+        <div className="flex">
+          {canLogClub && (
+            <button
+              type="button"
+              onClick={() => setClubLog(clubLog ? null : EMPTY_LOG)}
+              className="flex-1 h-8 text-sm font-semibold text-green-700 hover:text-green-800"
+            >
+              {clubLog ? "Don't log club" : 'Log club'}
+            </button>
+          )}
+          {canTakeUnplayable && (
+            <button
+              type="button"
+              onClick={() => setUnplayable(true)}
+              className="flex-1 h-8 text-sm font-semibold text-red-600 hover:text-red-700"
+            >
+              Take unplayable lie
+            </button>
+          )}
+          {previousShot && (
+            <button
+              type="button"
+              onClick={() => setPickingUp(true)}
+              className="flex-1 h-8 text-sm font-semibold text-gray-600 hover:text-gray-800"
+            >
+              Pick up
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

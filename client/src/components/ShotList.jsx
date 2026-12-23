@@ -1,8 +1,8 @@
-import { fmtSG, sgClass, fmtDist, CAT_COLORS, LIE_LABELS, penalizedShot } from '../utils.js';
+import { fmtSG, sgClass, fmtDist, CAT_COLORS, LIE_LABELS, FINISH_LABELS, penalizedShot } from '../utils.js';
 import { api } from '../api.js';
 import ShotEditForm from './ShotEditForm.jsx';
 
-export default function ShotList({ shots, hole, editingId, onEditingChange: setEditingId, onDeleted, onEdited }) {
+export default function ShotList({ shots, hole, clubs = [], editingId, onEditingChange: setEditingId, onDeleted, onEdited }) {
   if (!shots.length) {
     return null;
   }
@@ -18,6 +18,7 @@ export default function ShotList({ shots, hole, editingId, onEditingChange: setE
     <div className="card py-0 px-3 divide-y divide-gray-100">
       {shots.map((shot, idx) => {
         const colors = CAT_COLORS[shot.category];
+        const club = shot.club_id && clubs.find((c) => c.id === shot.club_id);
         const isEditing = editingId === shot.id;
         const offender = shot.category === 'PENALTY' ? penalizedShot(shots, idx) : null;
         const isUnplayable = offender && !['OB', 'HAZARD'].includes(offender.lie_end);
@@ -41,6 +42,11 @@ export default function ShotList({ shots, hole, editingId, onEditingChange: setE
                         : ` → ${fmtDist(shot.dist_end, shot.lie_end)} ${LIE_LABELS[shot.lie_end] ?? ''}`}
                     </>
                 }
+                {club && (
+                  <span className="block text-[11px] text-green-700">
+                    {club.name} · {Math.round(shot.carry)} carry · {FINISH_LABELS[shot.finish]}
+                  </span>
+                )}
               </span>
               {shot.category === 'PENALTY' ? (
                 <span className="text-[11px] text-gray-500 whitespace-nowrap">
@@ -76,6 +82,7 @@ export default function ShotList({ shots, hole, editingId, onEditingChange: setE
               <ShotEditForm
                 shot={shot}
                 hole={hole}
+                clubs={clubs}
                 isFirstShot={idx === 0}
                 onSaved={(updated) => {
                   setEditingId(null);

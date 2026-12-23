@@ -25,6 +25,10 @@ vi.mock('../db.js', () => ({
       shots.find((s) => eq(s.id, params[1])).sg = params[0];
       return [];
     }
+    if (sql.startsWith('UPDATE holes SET pickup_score = NULL')) {
+      holes.find((h) => eq(h.id, params[0])).pickup_score = null;
+      return [];
+    }
     if (sql.startsWith('DELETE FROM shots')) {
       shots = shots.filter((s) => !eq(s.id, params[0]));
       return [];
@@ -39,6 +43,9 @@ vi.mock('../db.js', () => ({
       const hole = holes.find((h) => eq(h.id, params[0]));
       return hole ? { profile: hole.profile ?? 'scratch' } : null;
     }
+    if (sql.includes('FROM clubs WHERE id')) {
+      return eq(params[0], 7) ? { id: 7 } : null;
+    }
     if (sql.includes('FROM holes WHERE id')) {
       return holes.find((h) => eq(h.id, params[0])) ?? null;
     }
@@ -47,15 +54,15 @@ vi.mock('../db.js', () => ({
       return { max: rows.length ? Math.max(...rows.map((s) => s.sequence)) : null };
     }
     if (sql.trim().startsWith('INSERT INTO shots')) {
-      const [hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg] = params;
-      const shot = { id: nextShotId++, hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg };
+      const [hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg, club_id, carry, finish] = params;
+      const shot = { id: nextShotId++, hole_id, sequence, category, dist_start, lie_start, dist_end, lie_end, holed, sg, club_id, carry, finish };
       shots.push(shot);
       return shot;
     }
     if (sql.trim().startsWith('UPDATE shots SET')) {
-      const [dist_start, lie_start, dist_end, lie_end, holed, category, sg, id] = params;
+      const [dist_start, lie_start, dist_end, lie_end, holed, category, sg, club_id, carry, finish, id] = params;
       const idx = shots.findIndex((s) => eq(s.id, id));
-      shots[idx] = { ...shots[idx], dist_start, lie_start, dist_end, lie_end, holed, category, sg };
+      shots[idx] = { ...shots[idx], dist_start, lie_start, dist_end, lie_end, holed, category, sg, club_id, carry, finish };
       return shots[idx];
     }
     throw new Error(`Unmocked queryOne(): ${sql}`);
@@ -195,5 +202,35 @@ describe('unplayable lie', () => {
     await request(app).put(`/api/shots/${first.id}`).send({ dist_end: 15, lie_end: 'SAND' });
     expect((await request(app).delete(`/api/shots/${penalty.id}`)).status).toBe(204);
     expect(sgOfFirst()).toBeCloseTo(before, 4);
+  });
+});
+
+describe('club log', () => {
+  const swing = { dist_start: 150, lie_start: 'FAIRWAY', dist_end: 5, lie_end: 'GREEN' };
+  const log = { club_id: 7, carry: 148, finish: 'TARGET' };
+
+  it('stores a complete log, and nothing when it is left out', async () => {
+    const app = buildApp();
+    const a = await request(app).post('/api/holes/1/shots').send({ ...swing, ...log });
+    expect(a.status).toBe(201);
+    expect(a.body).toMatchObject(log);
+    const b = await request(app).post('/api/holes/1/shots').send(swing);
+    expect(b.body).toMatchObject({ club_id: null, carry: null, finish: null });
+  });
+
+  it('rejects a partial log or an unknown club without saving the shot', async () => {
+    const app = buildApp();
+    expect((await request(app).post('/api/holes/1/shots').send({ ...swing, club_id: 7 })).status).toBe(400);
+    expect((await request(app).post('/api/holes/1/shots').send({ ...swing, ...log, club_id: 99 })).status).toBe(400);
+    expect(shots).toHaveLength(0);
+  });
+
+  it('survives an edit that does not mention it, and can be cleared', async () => {
+    const app = buildApp();
+    const { body } = await request(app).post('/api/holes/1/shots').send({ ...swing, ...log });
+    const moved = await request(app).put(`/api/shots/${body.id}`).send({ dist_start: 155, lie_start: 'ROUGH' });
+    expect(moved.body).toMatchObject(log);
+    const cleared = await request(app).put(`/api/shots/${body.id}`).send({ club_id: null, carry: null, finish: null });
+    expect(cleared.body).toMatchObject({ club_id: null, carry: null, finish: null });
   });
 });

@@ -68,6 +68,15 @@ shots
   lie_end        TEXT     -- same enum, null if holed
   holed          INTEGER  -- 0/1 boolean
   sg             REAL     -- computed: baseline(start) - baseline(end) - 1
+  club_id        INTEGER FK → clubs.id   -- club_id, carry and finish are all set or all null
+  carry          REAL     -- yards, as entered
+  finish         TEXT     -- SHORT | LEFT | TARGET | RIGHT | LONG
+
+clubs
+  id      SERIAL PK
+  name    TEXT NOT NULL (unique among clubs in the bag)
+  sort    INTEGER        -- bag order
+  retired INTEGER        -- 0/1; clubs with logged shots are retired, not deleted
 
 courses          -- not in original plan: course database
   id     SERIAL PK
@@ -140,6 +149,12 @@ POST   /api/holes/:holeId/shots  add shot (triggers SG computation)
 PUT    /api/shots/:id            update shot (re-computes SG)
 DELETE /api/shots/:id            delete shot
 
+GET    /api/clubs              bag (incl. retired) with distance stats
+POST   /api/clubs              add club
+PUT    /api/clubs/order        set bag order
+PUT    /api/clubs/:id/restore  return a retired club to the bag
+DELETE /api/clubs/:id          retire (if it has logged shots) or delete
+
 GET    /api/courses                    list all courses
 GET    /api/courses/:id                course detail with tees + holes
 POST   /api/courses                    save a course (from lookup or manual entry)
@@ -162,6 +177,7 @@ ranks matches by city/state, and parses scorecard HTML into tees/pars/yardages.
 /rounds/:id/summary  Round summary — category breakdown, charts, detailed stats
                       (comprehensive stats, sand shot detail, total feet of putts holed)
 /multi-summary       Multi-round combined summary with round selection UI
+/clubs               Club distances (carry, miss pattern, gaps) + bag setup
 /courses/new         Add a course — GolfLink lookup/import or manual entry
 ```
 

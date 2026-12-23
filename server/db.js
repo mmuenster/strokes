@@ -123,6 +123,27 @@ async function init() {
     );
   `);
 
+  // Club tracking (added after the tables above). A shot has all three club
+  // columns or none; clubs with logged shots are retired rather than deleted.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS clubs (
+      id      SERIAL PRIMARY KEY,
+      name    TEXT    NOT NULL,
+      sort    INTEGER NOT NULL DEFAULT 0,
+      retired INTEGER NOT NULL DEFAULT 0 CHECK(retired IN (0, 1))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS clubs_active_name ON clubs (LOWER(name)) WHERE retired = 0;
+
+    ALTER TABLE shots ADD COLUMN IF NOT EXISTS club_id INTEGER REFERENCES clubs(id);
+    ALTER TABLE shots ADD COLUMN IF NOT EXISTS carry   REAL CHECK(carry > 0);
+    ALTER TABLE shots ADD COLUMN IF NOT EXISTS finish  TEXT CHECK(finish IN ('SHORT','LEFT','TARGET','RIGHT','LONG'));
+  `);
+
+  // Set when the ball was picked up: the score to count for the unfinished hole.
+  await pool.query(`
+    ALTER TABLE holes ADD COLUMN IF NOT EXISTS pickup_score INTEGER CHECK(pickup_score BETWEEN 1 AND 20);
+  `);
+
   await seedCourses();
 
   const changed = await recomputeShotSG();

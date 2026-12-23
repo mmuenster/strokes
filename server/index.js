@@ -5,6 +5,7 @@ import path from 'path';
 import roundsRouter from './routes/rounds.js';
 import holesRouter from './routes/holes.js';
 import shotsRouter from './routes/shots.js';
+import clubsRouter from './routes/clubs.js';
 import coursesRouter from './routes/courses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,7 @@ if (!isProd) {
 app.use(express.json());
 
 app.use('/api/courses', coursesRouter);
+app.use('/api/clubs', clubsRouter);
 app.use('/api/rounds', roundsRouter);
 app.use('/api/rounds/:roundId/holes', holesRouter);
 app.use('/api/holes/:holeId/shots', shotsRouter);

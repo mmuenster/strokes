@@ -155,6 +155,11 @@ export default function RoundSummary() {
                 <div className="text-xs text-gray-400 mt-1">Holes played</div>
               </div>
             </div>
+            {stats.pickedUp > 0 && (
+              <p className="mt-3 text-center text-xs text-gray-500">
+                Includes {stats.pickedUp} picked-up {stats.pickedUp === 1 ? 'hole' : 'holes'}, at the score you entered
+              </p>
+            )}
           </StatCard>
 
           {/* Scoring breakdown */}
@@ -285,7 +290,7 @@ export default function RoundSummary() {
               <Stat label="Per GIR hole"   value={stats.putting.avgPuttsGIR ?? '—'} />
               <PctStat label="1-putt"
                 made={stats.putting.onePutts}
-                attempted={stats.n} />
+                attempted={stats.putting.holes} />
               <Stat label="2-putt"         value={stats.putting.twoPutts} />
               <Stat label="3-putt+"        value={stats.putting.threePlusPutts}
                 valueClass={stats.putting.threePlusPutts > 0 ? 'text-red-500' : 'text-gray-900'} />

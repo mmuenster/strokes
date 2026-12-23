@@ -31,6 +31,16 @@ export const api = {
     create: (roundId, body) => req('POST', `/rounds/${roundId}/holes`, body),
     update: (id, body) => req('PUT', `/holes/${id}`, body),
     delete: (id) => req('DELETE', `/holes/${id}`),
+    suggestPickup: (id) => req('GET', `/holes/${id}/pickup`),
+    pickUp: (id, score) => req('PUT', `/holes/${id}/pickup`, { score }),
+    undoPickup: (id) => req('DELETE', `/holes/${id}/pickup`),
+  },
+  clubs: {
+    list: () => req('GET', '/clubs'),
+    create: (body) => req('POST', '/clubs', body),
+    reorder: (ids) => req('PUT', '/clubs/order', { ids }),
+    restore: (id) => req('PUT', `/clubs/${id}/restore`),
+    delete: (id) => req('DELETE', `/clubs/${id}`),
   },
   shots: {
     list: (holeId) => req('GET', `/holes/${holeId}/shots`),

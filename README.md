@@ -38,7 +38,15 @@ Choose between Scratch (PGA Tour) or ~15 Handicap when creating a round.
 - If the ball comes to rest somewhere unplayable, record where it landed, then
   tap "Take unplayable lie" and enter the drop. Dropping outside a bunker costs
   two strokes; every other option costs one
+- If you don't finish a hole, tap "Pick up" and enter the score to count (a likely
+  score is suggested). SG covers only the shots you hit, and the hole is left out
+  of putting averages
 - SG is shown immediately after saving
+
+**Club distances:** Set up your bag under "My clubs", then tap "Log club" on a
+shot and enter the club, carry and where it finished. Only shots with all three
+count, so the numbers describe the shots you choose to log. The page shows
+typical (median) carry, range, miss pattern and gaps between clubs.
 
 **Courses:** Look up a course by name (via GolfLink) to auto-fill tees, par,
 and yardage per hole, or add one manually. Paso Robles Golf Club and Hunter

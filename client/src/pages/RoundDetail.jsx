@@ -5,7 +5,7 @@ import HoleNav from '../components/HoleNav.jsx';
 import ShotForm from '../components/ShotForm.jsx';
 import ShotList from '../components/ShotList.jsx';
 import SGSummaryBar from '../components/SGSummaryBar.jsx';
-import { fmtScore } from '../roundStats.js';
+import { fmtScore, holeScore } from '../roundStats.js';
 
 const DEFAULT_PAR = 4;
 
@@ -14,6 +14,7 @@ export default function RoundDetail() {
   const navigate = useNavigate();
   const [round, setRound] = useState(null);
   const [activeHoleId, setActiveHoleId] = useState(null);
+  const [clubs, setClubs] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -39,6 +40,8 @@ export default function RoundDetail() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+  // Optional extra: shot entry works without the bag.
+  useEffect(() => { api.clubs.list().then(setClubs).catch(() => {}); }, []);
 
   async function addHole() {
     if (!round) return;
@@ -74,6 +77,13 @@ export default function RoundDetail() {
     }
   }
 
+  function handlePickupChanged(hole) {
+    setRound((r) => ({
+      ...r,
+      holes: r.holes.map((h) => (h.id === hole.id ? { ...h, pickup_score: hole.pickup_score } : h)),
+    }));
+  }
+
   function handleShotSaved(shot) {
     setRound((r) => {
       const holes = r.holes.map((h) => {
@@ -95,10 +105,11 @@ export default function RoundDetail() {
   function handleShotDeleted(shotId) {
     const holeId = round.holes.find((h) => h.shots?.some((s) => s.id === shotId))?.id;
     setRound((r) => {
-      const holes = r.holes.map((h) => ({
-        ...h,
-        shots: (h.shots || []).filter((s) => s.id !== shotId),
-      }));
+      const holes = r.holes.map((h) => {
+        const shots = (h.shots || []).filter((s) => s.id !== shotId);
+        // Mirrors the server: no shots left means no longer picked up.
+        return { ...h, shots, pickup_score: shots.length ? h.pickup_score : null };
+      });
       const allShots = holes.flatMap((h) => h.shots || []);
       const sg = computeSGTotals(allShots);
       return { ...r, holes, sg };
@@ -116,7 +127,8 @@ export default function RoundDetail() {
     setRound((r) => {
       const holes = r.holes.map((h) => {
         if (h.id !== updatedShot.hole_id) return h;
-        return { ...h, shots: h.shots.map((s) => s.id === updatedShot.id ? updatedShot : s) };
+        const shots = h.shots.map((s) => s.id === updatedShot.id ? updatedShot : s);
+        return { ...h, shots, pickup_score: shots.at(-1).holed ? null : h.pickup_score };
       });
       return { ...r, holes, sg: computeSGTotals(holes.flatMap((h) => h.shots || [])) };
     });
@@ -155,7 +167,7 @@ export default function RoundDetail() {
   const nextHole = activeHole && round.holes.find((h) => h.number === activeHole.number + 1);
 
   const playedHoles = round.holes.filter((h) => (h.shots ?? []).length > 0);
-  const totalStrokes = playedHoles.reduce((s, h) => s + h.shots.length, 0);
+  const totalStrokes = playedHoles.reduce((s, h) => s + holeScore(h), 0);
   const playedPar = playedHoles.reduce((s, h) => s + h.par, 0);
 
   return (
@@ -233,7 +245,9 @@ export default function RoundDetail() {
                 <ShotForm
                   hole={activeHole}
                   previousShot={previousShot}
+                  clubs={clubs}
                   onSaved={handleShotSaved}
+                  onPickupChanged={handlePickupChanged}
                   onNextHole={nextHole ? () => setActiveHoleId(nextHole.id) : null}
                 />
               </div>
@@ -241,6 +255,7 @@ export default function RoundDetail() {
               <ShotList
                 shots={activeHole.shots ?? []}
                 hole={activeHole}
+                clubs={clubs}
                 editingId={editingId}
                 onEditingChange={setEditingId}
                 onDeleted={handleShotDeleted}
